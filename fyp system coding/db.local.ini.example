@@ -1,0 +1,8 @@
+; Copy this file to db.local.ini and enter your MySQL Workbench 8.0 CE / MySQL Server 8.0 credentials.
+; Both the PHP web application (config.php) and Python import scripts read db.local.ini automatically.
+
+host = "127.0.0.1"
+port = "3306"
+name = "taekwondo_management"
+user = "root"
+pass = ""

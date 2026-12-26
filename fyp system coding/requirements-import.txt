@@ -1,0 +1,7 @@
+openpyxl>=3.1,<4
+mysql-connector-python>=8.4,<10
+
+# cd "C:\Users\user\OneDrive\Desktop\Final Year Project\fyp system coding"
+& "C:\xampp\php\php.exe" -S localhost:8000 -t .
+
+# http://localhost:8000/Login.php

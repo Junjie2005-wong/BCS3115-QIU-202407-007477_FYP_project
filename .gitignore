@@ -1,0 +1,31 @@
+# Local secrets & credentials (never commit)
+*.local.ini
+fyp system coding/google.local.ini
+fyp system coding/db.local.ini
+fyp system coding/account.txt
+.env
+.env.*
+
+# Real student data & ID photos (PDPA 2010 / Research Ethics)
+dataset/
+taekwondo-id-photos/
+
+# Python / PHP dependencies, sessions & caches
+.venv/
+vendor/
+__pycache__/
+*.py[cod]
+.php-session/
+.vscode/
+
+# Office temporary lock files
+~$*
+*.tmp
+
+# Unrelated / archival workspace files (not part of FYP 2 repo)
+HoKahYuen_QIU-202407-007446_FYP2Report.docx
+BCS_BIT - Final Year Project Handbook v1.1.pdf
+FYP1 Time line .pod
+Wong_Jun_Jie_FYP1_Chapters_1_to_3_Updated.docx
+fyp 1/
+images/

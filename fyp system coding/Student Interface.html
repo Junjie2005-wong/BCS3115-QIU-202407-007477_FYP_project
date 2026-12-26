@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Students | Taekwondo Student Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .page-students{isolation:isolate}
+    .page-students .page-intro{border-bottom:1px solid var(--border);padding-bottom:16px}
+    .page-students .module-accent{color:var(--gold)}
+    .student-list{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+    .student-row{display:flex;flex-direction:column;gap:4px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--cream)}
+    .student-row span,.student-row small{color:var(--muted)}
+    .student-qr-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px;padding:12px;background:#fff;border:1px solid var(--border);border-radius:10px}
+    .student-qr-label{font-size:.85rem;font-weight:700;color:var(--text)}
+    .student-qr{min-width:144px;min-height:144px;display:grid;place-items:center;color:var(--muted);font-size:.85rem}
+    .student-qr img,.student-qr canvas{max-width:100%;height:auto}
+  </style>
+</head>
+<body data-page="students">
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">TAEKWONDO<br><span>STUDENT MANAGEMENT</span></div>
+      <nav class="nav">
+        <a href="index.html" data-page="dashboard">Dashboard</a>
+        <a href="Student Interface.html" data-page="students">Students</a>
+        <a href="qr-attendance.html" data-page="qr">QR Attendance</a>
+        <a href="competition.html" data-page="competition">Competitions</a>
+        <a href="achievement.html" data-page="achievement">Achievements</a>
+        <a href="belt-grading.html" data-page="belt">Belt Grading</a>
+        <a href="performance-prediction.html" data-page="prediction">Performance Prediction</a>
+        <a href="reports.html" data-page="reports">Reports</a>
+      </nav>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">ACADEMY PORTAL</div><h1>Students</h1></div>
+        <div class="user">Administrator / Coach</div>
+      </header>
+      <section class="content">
+        <div class="container">
+          <div class="page-intro">
+            <div>
+              <h2>Student management</h2>
+              <p class="muted">Add and manage your Taekwondo student profiles.</p>
+            </div>
+            <button class="btn btn-primary" data-demo="studentNotice">+ Add student</button>
+          </div>
+          <div id="studentNotice" class="notice notice-yellow">No student records yet. Add a student to begin.</div>
+          <div class="card section-gap">
+            <div class="empty-state large">
+              <div class="empty-icon">â™™</div>
+              <strong>Your student list is empty</strong>
+              <span>Student records added by an administrator will appear here.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.body.classList.add('page-students');
+      document.querySelectorAll('[data-page-action]').forEach(button => button.addEventListener('click', () => {
+        const target = document.getElementById(button.dataset.pageAction);
+        if (target) target.textContent = 'Ready for your data. Connect the database to save records.';
+      }));
+
+      document.querySelectorAll('[data-qr-token]').forEach(element => {
+        const qrToken = element.dataset.qrToken;
+        if (!window.QRCode) {
+          element.textContent = 'QR code could not be generated. Check your internet connection and reload.';
+          element.setAttribute('role', 'status');
+          return;
+        }
+        if (!qrToken) {
+          element.textContent = 'Student QR credential is missing.';
+          element.setAttribute('role', 'status');
+          return;
+        }
+
+        try {
+          new QRCode(element, {
+            text: qrToken,
+            width: 144,
+            height: 144
+          });
+        } catch (error) {
+          console.error('Unable to generate the student ID QR code.', error);
+          element.textContent = 'QR code could not be generated.';
+          element.setAttribute('role', 'status');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

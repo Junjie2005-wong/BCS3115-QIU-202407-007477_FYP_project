@@ -1,0 +1,10 @@
+; Copy this file to google.local.ini and enter your Google Cloud OAuth 2.0 Web Client credentials.
+; Alternatively, an Administrator can save these settings directly inside Account Settings in the web app.
+; Never commit google.local.ini or share your Client Secret publicly.
+
+client_id = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com"
+client_secret = "YOUR_GOOGLE_CLIENT_SECRET"
+
+; Optional: leave blank to auto-detect from the current URL (recommended for localhost:8000 / XAMPP).
+; Make sure the exact callback URL below is added under "Authorized redirect URIs" in Google Cloud Console:
+redirect_uri = "http://localhost:8000/google_callback.php"

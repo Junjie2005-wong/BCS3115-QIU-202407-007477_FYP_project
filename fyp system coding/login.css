@@ -1,0 +1,200 @@
+/* Authentication pages (Login, Registration, First-time Setup)
+   Consistent centered proportions for Laptop & Phone */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+  background:
+    radial-gradient(circle at 86% 14%, rgba(224, 191, 105, 0.22), transparent 34%),
+    linear-gradient(140deg, #16171b 0 42%, #f5f1e6 42% 100%);
+}
+
+.login-card {
+  position: relative;
+  width: min(100%, 440px);
+  margin: auto;
+  background: var(--surface);
+  border: 1px solid #e6decb;
+  border-top: 5px solid var(--gold);
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(10, 12, 16, 0.28);
+  padding: 34px 36px;
+}
+
+.login-shell.login-single {
+  width: min(100%, 430px);
+}
+
+.login-shell.register-card {
+  width: min(100%, 560px);
+}
+
+.login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 16px;
+  color: var(--gold-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.login-back:hover {
+  text-decoration: underline;
+}
+
+.login-brand {
+  margin: 0 auto 18px;
+  color: var(--gold-dark);
+  font-size: 14px;
+}
+
+.login-brand::before {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 10px;
+  box-shadow: 0 0 0 4px #fff, 0 0 0 5.5px var(--gold);
+}
+
+.login-brand span {
+  color: var(--black);
+}
+
+.login-single > .eyebrow,
+.login-single > h1,
+.login-single > .muted {
+  text-align: center;
+}
+
+.login-card h1 {
+  margin: 6px 0 6px;
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  color: var(--black);
+}
+
+.login-single > .muted {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.login-card .btn-primary {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 4px;
+}
+
+.google-signin-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.google-signin-divider::before,
+.google-signin-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+
+.google-signin-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid #d5d8de;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #2f3339;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.google-signin-button:hover {
+  background: #f8faff;
+  border-color: #b8c4d9;
+  box-shadow: 0 3px 10px rgba(21, 22, 26, 0.08);
+}
+
+.google-signin-button:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 2px;
+}
+
+.google-signin-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.google-signin-note {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.login-account-help {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.login-account-help strong {
+  color: var(--black);
+}
+
+.login-account-help p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+.login-account-help span {
+  color: var(--gold-dark);
+  font-weight: 700;
+}
+
+.login-account-help a {
+  color: var(--gold-dark);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .login-page {
+    align-items: flex-start;
+    padding: 16px 14px 28px;
+    background: linear-gradient(165deg, #16171b 0 28%, #f5f1e6 28% 100%);
+  }
+  .login-card,
+  .login-shell.login-single,
+  .login-shell.register-card {
+    width: 100%;
+    padding: 24px 20px;
+    border-radius: 16px;
+  }
+  .login-brand::before {
+    width: 58px;
+    height: 58px;
+  }
+  .login-card h1 {
+    font-size: 22px;
+  }
+}

@@ -1,0 +1,224 @@
+/* QR attendance station — harmonized with unified Taekwondo theme */
+.page-attendance {
+  isolation: isolate;
+}
+
+.page-attendance .attendance-intro {
+  align-items: center;
+  padding: 20px 24px;
+  border: 1px solid #e7decb;
+  border-left: 4px solid var(--gold);
+  border-radius: var(--radius);
+  background: linear-gradient(110deg, #fff 0%, #fff 60%, #fbf6ea 100%);
+  box-shadow: var(--shadow);
+}
+
+.attendance-kicker,
+.attendance-step {
+  display: block;
+  color: var(--gold-dark);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.attendance-intro h2 {
+  margin: 5px 0 4px;
+  color: var(--black);
+  font-size: clamp(20px, 2.2vw, 24px);
+}
+
+.attendance-intro p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.attendance-intro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 8px 13px;
+  border: 1px solid #e7decb;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--gold-dark);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.attendance-intro-badge span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3e9959;
+  box-shadow: 0 0 0 4px rgba(62, 153, 89, 0.16);
+}
+
+.attendance-methods {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.attendance-primary-card {
+  border-top: 4px solid var(--gold);
+}
+
+.attendance-card-header,
+.attendance-result-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.attendance-card-header .card-title,
+.attendance-result-heading .card-title {
+  margin-top: 4px;
+  font-size: 17px;
+}
+
+.attendance-chip {
+  flex: none;
+  padding: 6px 11px;
+  border: 1px solid #e7decb;
+  border-radius: 999px;
+  background: var(--gold-pale);
+  color: var(--gold-dark);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.attendance-scan-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.attendance-activity-field {
+  flex: 1;
+  max-width: 300px;
+  margin: 0;
+}
+
+.scanner-frame {
+  position: relative;
+}
+
+.page-attendance #qr-reader {
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid #ded7c6;
+  border-radius: 14px;
+  background: #f8f5ed;
+  box-shadow: inset 0 0 0 4px #fff;
+}
+
+.page-attendance #qr-reader video {
+  max-width: 100%;
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+.scanner-idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px;
+  border: 1px dashed #cdbb8f;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fffdfa, #f7f0df);
+  color: var(--text);
+  text-align: center;
+  pointer-events: none;
+}
+
+.scanner-idle[hidden] {
+  display: none;
+}
+
+.scanner-idle strong {
+  color: var(--black);
+  font-size: 15px;
+}
+
+.scanner-idle > span:last-child {
+  max-width: 280px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.scanner-idle-icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e7decb;
+  border-radius: 15px;
+  background: #fff;
+  color: var(--gold);
+}
+
+.scanner-idle-icon svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page-attendance #scanner-button {
+  min-width: 160px;
+  min-height: var(--control-h);
+}
+
+.page-attendance #scan-status {
+  margin: 0 0 12px;
+}
+
+.attendance-footnote {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.attendance-result-heading {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-attendance #scan-result.empty-state.large {
+  min-height: 92px;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .page-attendance .attendance-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+  .page-attendance #qr-reader {
+    min-height: 250px;
+  }
+  .attendance-scan-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .attendance-activity-field {
+    max-width: none;
+  }
+  .page-attendance #scanner-button {
+    width: 100%;
+  }
+}

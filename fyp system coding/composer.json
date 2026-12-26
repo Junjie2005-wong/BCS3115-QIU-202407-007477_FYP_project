@@ -1,0 +1,9 @@
+{
+  "name": "local/taekwondo-management",
+  "description": "Taekwondo student management system",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "phpmailer/phpmailer": "^7.0"
+  }
+}

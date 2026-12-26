@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Competitions | Taekwondo Student Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .page-competitions{isolation:isolate}
+    .page-competitions .page-intro{border-bottom:1px solid #353535;padding-bottom:16px}
+    .page-competitions .module-accent{color:#f5d76e}
+  </style>
+</head>
+<body data-page="competition">
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">TAEKWONDO<br><span>STUDENT MANAGEMENT</span></div>
+      <nav class="nav">
+        <a href="index.html" data-page="dashboard">Dashboard</a>
+        <a href="Student Interface.html" data-page="students">Students</a>
+        <a href="qr-attendance.html" data-page="qr">QR Attendance</a>
+        <a href="competition.html" data-page="competition">Competitions</a>
+        <a href="achievement.html" data-page="achievement">Achievements</a>
+        <a href="belt-grading.html" data-page="belt">Belt Grading</a>
+        <a href="performance-prediction.html" data-page="prediction">Performance Prediction</a>
+        <a href="reports.html" data-page="reports">Reports</a>
+      </nav>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">ACADEMY PORTAL</div><h1>Competitions</h1></div>
+        <div class="user">Administrator / Coach</div>
+      </header>
+      <section class="content">
+        <div class="container">
+          <div class="page-intro">
+            <div>
+              <h2>Competition management</h2>
+              <p class="muted">Add events, participants, and results for your academy.</p>
+            </div>
+            <button class="btn btn-primary" data-demo="moduleNotice">+ Add record</button>
+          </div>
+          <div id="moduleNotice" class="notice notice-yellow">No competitions yet. Add a competition to begin.</div>
+          <div class="grid grid-2 section-gap">
+            <div class="card">
+              <div class="card-title">New record</div>
+              <p class="muted">Complete this form when you are ready to add information.</p>
+              <form>
+                <div class="field"><label>Record name</label><input type="text" placeholder="Enter a name"></div>
+                <div class="field"><label>Date</label><input type="date"></div>
+                <button class="btn btn-primary" type="submit">Save record</button>
+              </form>
+            </div>
+            <div class="card">
+              <div class="empty-state large">
+                <div class="empty-icon">â–¤</div>
+                <strong>No competitions yet</strong>
+                <span>Add a competition to begin.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.body.classList.add('page-competitions');
+      document.querySelectorAll('[data-page-action]').forEach(button => button.addEventListener('click', () => {
+        const target = document.getElementById(button.dataset.pageAction);
+        if (target) target.textContent = 'Ready for your data. Connect the database to save records.';
+      }));
+    });
+  </script>
+</body>
+</html>
