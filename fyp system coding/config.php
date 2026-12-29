@@ -97,10 +97,10 @@ function ensure_app_settings_table(PDO $pdo): void
     $ensured = true;
 }
 
-function default_google_redirect_uri(): string
+function app_base_url(): string
 {
     if (PHP_SAPI === 'cli') {
-        return 'http://localhost:8000/google_callback.php';
+        return 'http://localhost:8000';
     }
     $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
@@ -116,7 +116,107 @@ function default_google_redirect_uri(): string
     } else {
         $basePath = '/' . trim($scriptDir, '/');
     }
-    return $scheme . '://' . $host . $basePath . '/google_callback.php';
+    return $scheme . '://' . $host . $basePath;
+}
+
+function default_google_redirect_uri(): string
+{
+    return app_base_url() . '/google_callback.php';
+}
+
+function ensure_class_qr_infrastructure(PDO $pdo): void
+{
+    static $ensured = false;
+    if ($ensured) {
+        return;
+    }
+
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS app_secrets (
+            secret_name VARCHAR(80) PRIMARY KEY,
+            secret_value CHAR(64) NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB"
+    );
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS class_qr_sessions (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            session_token CHAR(32) NOT NULL UNIQUE,
+            activity VARCHAR(80) NOT NULL DEFAULT 'Training',
+            session_date DATE NOT NULL,
+            training_type ENUM('Regular', 'Online', 'Special') NOT NULL DEFAULT 'Regular',
+            created_by INT UNSIGNED NULL,
+            expires_at DATETIME NOT NULL,
+            revoked_at DATETIME NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_class_qr_active (session_date, revoked_at, expires_at)
+        ) ENGINE=InnoDB"
+    );
+    $ensured = true;
+}
+
+function class_qr_signing_secret(PDO $pdo): string
+{
+    ensure_class_qr_infrastructure($pdo);
+    $stmt = $pdo->prepare("SELECT secret_value FROM app_secrets WHERE secret_name = 'class_qr_signing_key'");
+    $stmt->execute();
+    $secret = $stmt->fetchColumn();
+    if (is_string($secret) && preg_match('/\A[a-f0-9]{64}\z/i', $secret)) {
+        return $secret;
+    }
+    $newSecret = bin2hex(random_bytes(32));
+    $insert = $pdo->prepare(
+        "INSERT IGNORE INTO app_secrets (secret_name, secret_value) VALUES ('class_qr_signing_key', ?)"
+    );
+    $insert->execute([$newSecret]);
+    $stmt->execute();
+    $stored = $stmt->fetchColumn();
+    return is_string($stored) && $stored !== '' ? $stored : $newSecret;
+}
+
+function sign_class_qr_token(PDO $pdo, string $sessionToken): string
+{
+    $secret = class_qr_signing_secret($pdo);
+    $sig = substr(hash_hmac('sha256', $sessionToken, $secret), 0, 24);
+    return $sessionToken . '.' . $sig;
+}
+
+function verify_signed_class_qr_token(PDO $pdo, string $signedToken): ?string
+{
+    $trimmed = trim($signedToken);
+    if (!preg_match('/\A([a-f0-9]{32})\.([a-f0-9]{24})\z/i', $trimmed, $matches)) {
+        return null;
+    }
+    $sessionToken = strtolower($matches[1]);
+    $providedSig = strtolower($matches[2]);
+    $secret = class_qr_signing_secret($pdo);
+    $expectedSig = substr(hash_hmac('sha256', $sessionToken, $secret), 0, 24);
+    if (!hash_equals($expectedSig, $providedSig)) {
+        return null;
+    }
+    return $sessionToken;
+}
+
+function extract_class_qr_token_from_input(string $rawInput): string
+{
+    $value = trim($rawInput);
+    if ($value === '') {
+        return '';
+    }
+    if (preg_match('/\A[a-f0-9]{32}\.[a-f0-9]{24}\z/i', $value)) {
+        return $value;
+    }
+    $query = parse_url($value, PHP_URL_QUERY);
+    if (is_string($query) && $query !== '') {
+        parse_str($query, $params);
+        if (!empty($params['token']) && is_string($params['token'])) {
+            return trim($params['token']);
+        }
+    }
+    if (preg_match('/([a-f0-9]{32}\.[a-f0-9]{24})/i', $value, $matches)) {
+        return $matches[1];
+    }
+    return $value;
 }
 
 function is_valid_google_redirect_uri(string $redirectUri): bool
@@ -232,6 +332,188 @@ function clear_google_oauth_settings(PDO $pdo): void
     $pdo->exec(
         "DELETE FROM app_settings WHERE setting_key IN ('google_client_id', 'google_client_secret', 'google_redirect_uri')"
     );
+}
+
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const OTP_EXPIRY_MINUTES = 10;
+
+function smtp_mail_config(?PDO $pdo = null): array
+{
+    $envUser = trim((string) (getenv('TAEKWONDO_SMTP_USER') ?: ''));
+    $envPass = preg_replace('/\s+/', '', trim((string) (getenv('TAEKWONDO_SMTP_PASSWORD') ?: '')));
+
+    $smtpIni = parse_local_ini_file('smtp.local.ini');
+    $googleIni = parse_local_ini_file('google.local.ini');
+
+    $dbSettings = [];
+    try {
+        $conn = $pdo instanceof PDO ? $pdo : db();
+        ensure_app_settings_table($conn);
+        $rows = $conn->query(
+            "SELECT setting_key, setting_value FROM app_settings
+             WHERE setting_key IN ('smtp_user', 'smtp_password')"
+        )->fetchAll();
+        foreach ($rows as $row) {
+            $dbSettings[(string) $row['setting_key']] = trim((string) $row['setting_value']);
+        }
+    } catch (Throwable $ignored) {
+        // Fallback to env/ini if DB is not ready.
+    }
+
+    $source = 'none';
+    $user = '';
+    $password = '';
+
+    if ($envUser !== '' && $envPass !== '') {
+        $source = 'environment';
+        $user = $envUser;
+        $password = (string) $envPass;
+    } elseif (!empty($smtpIni['smtp_user'] ?? '') && !empty($smtpIni['smtp_password'] ?? '')) {
+        $source = 'smtp.local.ini';
+        $user = trim((string) $smtpIni['smtp_user']);
+        $password = (string) preg_replace('/\s+/', '', trim((string) $smtpIni['smtp_password']));
+    } elseif (!empty($googleIni['smtp_user'] ?? '') && !empty($googleIni['smtp_password'] ?? '')) {
+        $source = 'google.local.ini';
+        $user = trim((string) $googleIni['smtp_user']);
+        $password = (string) preg_replace('/\s+/', '', trim((string) $googleIni['smtp_password']));
+    } elseif (!empty($dbSettings['smtp_user'] ?? '') && !empty($dbSettings['smtp_password'] ?? '')) {
+        $source = 'database';
+        $user = trim((string) $dbSettings['smtp_user']);
+        $password = (string) preg_replace('/\s+/', '', trim((string) $dbSettings['smtp_password']));
+    }
+
+    return [
+        'user' => $user,
+        'password' => $password,
+        'configured' => $user !== '' && $password !== '' && (bool) filter_var($user, FILTER_VALIDATE_EMAIL),
+        'source' => $source,
+    ];
+}
+
+function save_smtp_mail_settings(PDO $pdo, string $user, string $password): void
+{
+    ensure_app_settings_table($pdo);
+    $user = strtolower(trim($user));
+    $password = (string) preg_replace('/\s+/', '', trim($password));
+
+    if ($user === '' || !filter_var($user, FILTER_VALIDATE_EMAIL)) {
+        throw new InvalidArgumentException('Enter a valid Gmail sender address.');
+    }
+    if ($password === '') {
+        throw new InvalidArgumentException('Enter the Gmail App Password.');
+    }
+
+    $stmt = $pdo->prepare(
+        'INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+    );
+    $stmt->execute(['smtp_user', $user]);
+    $stmt->execute(['smtp_password', $password]);
+}
+
+function clear_smtp_mail_settings(PDO $pdo): void
+{
+    ensure_app_settings_table($pdo);
+    $pdo->exec("DELETE FROM app_settings WHERE setting_key IN ('smtp_user', 'smtp_password')");
+}
+
+function ensure_login_security_schema(PDO $pdo): void
+{
+    static $ensured = false;
+    if ($ensured) {
+        return;
+    }
+
+    $columns = $pdo->query('SHOW COLUMNS FROM app_users')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('failed_login_attempts', $columns, true)) {
+        $pdo->exec('ALTER TABLE app_users ADD COLUMN failed_login_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0');
+    }
+    if (!in_array('locked_at', $columns, true)) {
+        $pdo->exec('ALTER TABLE app_users ADD COLUMN locked_at DATETIME NULL');
+    }
+    if (!in_array('last_failed_login_at', $columns, true)) {
+        $pdo->exec('ALTER TABLE app_users ADD COLUMN last_failed_login_at DATETIME NULL');
+    }
+
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS password_reset_otps (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            email VARCHAR(150) NOT NULL,
+            otp_hash VARCHAR(255) NOT NULL,
+            attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            expires_at DATETIME NOT NULL,
+            used_at DATETIME NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_password_reset_user_expires (user_id, expires_at),
+            CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+
+    $ensured = true;
+}
+
+function mask_email_address(string $email): string
+{
+    $parts = explode('@', trim($email), 2);
+    if (count($parts) !== 2) {
+        return '***';
+    }
+    [$local, $domain] = $parts;
+    $len = strlen($local);
+    if ($len <= 2) {
+        $maskedLocal = substr($local, 0, 1) . '***';
+    } else {
+        $maskedLocal = substr($local, 0, 2) . str_repeat('*', min(5, $len - 2)) . substr($local, -1);
+    }
+    return $maskedLocal . '@' . $domain;
+}
+
+function resolve_account_email(array $user): ?string
+{
+    $username = trim((string) ($user['username'] ?? ''));
+    if ($username !== '' && filter_var($username, FILTER_VALIDATE_EMAIL)) {
+        return strtolower($username);
+    }
+    $studentEmail = trim((string) ($user['student_email'] ?? ''));
+    if ($studentEmail !== '' && filter_var($studentEmail, FILTER_VALIDATE_EMAIL)) {
+        return strtolower($studentEmail);
+    }
+    return null;
+}
+
+function find_user_for_auth(PDO $pdo, string $identifier): ?array
+{
+    $identifier = trim($identifier);
+    if ($identifier === '') {
+        return null;
+    }
+    ensure_student_account_links($pdo);
+    ensure_login_security_schema($pdo);
+
+    $stmt = $pdo->prepare(
+        'SELECT u.id, u.username, u.password_hash, u.role, u.student_id, u.status,
+                u.failed_login_attempts, u.locked_at, u.last_failed_login_at,
+                s.email AS student_email, s.full_name AS student_full_name, s.student_code
+         FROM app_users u
+         LEFT JOIN students s ON s.id = u.student_id
+         WHERE LOWER(u.username) = LOWER(?)
+            OR (u.role = \'student\' AND (
+                LOWER(s.student_code) = LOWER(?)
+                OR (LOWER(s.email) = LOWER(?) AND (
+                    SELECT COUNT(*) FROM students email_match WHERE LOWER(email_match.email) = LOWER(s.email)
+                ) = 1)
+            ))
+         ORDER BY CASE
+             WHEN LOWER(u.username) = LOWER(?) THEN 0
+             WHEN LOWER(s.student_code) = LOWER(?) THEN 1
+             ELSE 2
+         END
+         LIMIT 1'
+    );
+    $stmt->execute([$identifier, $identifier, $identifier, $identifier, $identifier]);
+    $row = $stmt->fetch();
+    return $row ?: null;
 }
 
 function db(): PDO
@@ -1003,6 +1285,7 @@ function render_sidebar(string $activePage): void
         'dashboard' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
         'students' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
         'qr' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h2v2h-2zm4 0h2v2h-2zm-4 4h2v2h-2zm4 0h2v2h-2z"/></svg>',
+        'checkin' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="m14 17 2 2 5-5"/></svg>',
         'attendance' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>',
         'competition' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
         'achievement' => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
@@ -1015,6 +1298,7 @@ function render_sidebar(string $activePage): void
         ['href' => 'index.php', 'page' => 'dashboard', 'label' => 'Dashboard', 'show' => true],
         ['href' => 'students.php', 'page' => 'students', 'label' => 'Students', 'show' => true],
         ['href' => 'qr-attendance.php', 'page' => 'qr', 'label' => 'QR Attendance', 'show' => $isStaff],
+        ['href' => 'class-checkin.php', 'page' => 'checkin', 'label' => 'Class QR Check-In', 'show' => !$isStaff],
         ['href' => 'module.php?type=attendance', 'page' => 'attendance', 'label' => 'Attendance', 'show' => $isStaff],
         ['href' => 'module.php?type=competitions', 'page' => 'competition', 'label' => 'Competitions', 'show' => true],
         ['href' => 'module.php?type=achievements', 'page' => 'achievement', 'label' => 'Achievements', 'show' => true],

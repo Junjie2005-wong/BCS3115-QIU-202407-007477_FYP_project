@@ -180,10 +180,20 @@ try {
                     $accountStatus,
                     $studentId,
                 ]);
-                $syncUser = $pdo->prepare(
-                    "UPDATE app_users SET status = ? WHERE student_id = ? AND role = 'student' AND status IN ('active', 'inactive')"
-                );
-                $syncUser->execute([$accountStatus, $studentId]);
+                if ($accountStatus === 'active') {
+                    ensure_login_security_schema($pdo);
+                    $syncUser = $pdo->prepare(
+                        "UPDATE app_users
+                         SET status = 'active', failed_login_attempts = 0, locked_at = NULL, last_failed_login_at = NULL
+                         WHERE student_id = ? AND role = 'student' AND status IN ('active', 'inactive')"
+                    );
+                    $syncUser->execute([$studentId]);
+                } else {
+                    $syncUser = $pdo->prepare(
+                        "UPDATE app_users SET status = ? WHERE student_id = ? AND role = 'student' AND status IN ('active', 'inactive')"
+                    );
+                    $syncUser->execute([$accountStatus, $studentId]);
+                }
                 $pdo->commit();
             } catch (Throwable $exception) {
                 $pdo->rollBack();
@@ -219,7 +229,13 @@ try {
                 : 'active';
 
             if ($accountRowId) {
-                $upd = $pdo->prepare('UPDATE app_users SET username = ?, password_hash = ?, status = ? WHERE id = ?');
+                ensure_login_security_schema($pdo);
+                $upd = $pdo->prepare(
+                    'UPDATE app_users
+                     SET username = ?, password_hash = ?, status = ?,
+                         failed_login_attempts = 0, locked_at = NULL, last_failed_login_at = NULL
+                     WHERE id = ?'
+                );
                 $upd->execute([$username, password_hash($password, PASSWORD_DEFAULT), $targetStatus, (int) $accountRowId]);
                 $message = 'Student login credentials updated.';
             } else {

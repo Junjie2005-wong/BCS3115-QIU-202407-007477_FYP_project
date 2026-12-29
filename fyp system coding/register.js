@@ -15,6 +15,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  const strengthFill = document.getElementById('pw-strength-fill');
+  const strengthText = document.getElementById('pw-strength-text');
+
+  const updateStrength = () => {
+    if (!strengthFill || !strengthText) return;
+    const val = password.value;
+    const hasLen = [...val].length > 8;
+    const hasLetter = /\p{L}/u.test(val);
+    const hasSymbol = /[^\p{L}\p{N}\s]/u.test(val);
+    const hasNum = /\d/.test(val);
+    let score = 0;
+    if (hasLen) score += 1;
+    if (hasLetter) score += 1;
+    if (hasSymbol) score += 1;
+    if (hasNum && [...val].length >= 12) score += 1;
+
+    const widths = ['0%', '28%', '55%', '82%', '100%'];
+    const classes = ['', 'pw-weak', 'pw-fair', 'pw-good', 'pw-strong'];
+    const texts = [
+      'Use more than 8 characters, including one letter and one special symbol (e.g., ! or #).',
+      'Weak — add more characters, a letter, and a special symbol.',
+      'Fair — make sure it has >8 characters, a letter, and a symbol.',
+      'Strong password — meets all academy security requirements.',
+      'Very strong password — great choice.'
+    ];
+    strengthFill.style.width = val ? widths[score] : '0%';
+    strengthFill.className = val ? classes[score] : '';
+    strengthText.textContent = val ? texts[score] : texts[0];
+  };
+
   const validatePassword = () => {
     const hasLetter = /\p{L}/u.test(password.value);
     const hasSymbol = /[^\p{L}\p{N}\s]/u.test(password.value);
@@ -35,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
   password.addEventListener('input', () => {
     validatePassword();
     validateConfirmation();
+    updateStrength();
   });
   confirmation.addEventListener('input', validateConfirmation);
 });

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/registration_email.php';
 start_app_session();
 require_login();
 
@@ -12,6 +13,7 @@ $role = (string) ($_SESSION['user']['role'] ?? '');
 $isStaff = in_array($role, ['admin', 'coach'], true);
 $isAdmin = $role === 'admin';
 $googleConfig = google_oauth_config();
+$smtpConfig = smtp_mail_config();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$isStaff) {
@@ -46,6 +48,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             clear_google_oauth_settings($pdo);
             $googleConfig = google_oauth_config($pdo);
             $message = 'Saved Google Sign-In database settings cleared.';
+        } elseif ($action === 'save_smtp_mail') {
+            if (!$isAdmin) {
+                throw new InvalidArgumentException('Only administrators can configure Gmail SMTP.');
+            }
+            $smtpUser = trim((string) ($_POST['smtp_user'] ?? ''));
+            $smtpPassword = trim((string) ($_POST['smtp_password'] ?? ''));
+            if ($smtpPassword === '' && $smtpConfig['source'] === 'database' && $smtpConfig['password'] !== '') {
+                $smtpPassword = $smtpConfig['password'];
+            }
+            save_smtp_mail_settings($pdo, $smtpUser, $smtpPassword);
+            $smtpConfig = smtp_mail_config($pdo);
+            $message = 'Gmail SMTP settings saved. Password reset OTPs and 5-attempt security warnings are now active.';
+        } elseif ($action === 'clear_smtp_mail') {
+            if (!$isAdmin) {
+                throw new InvalidArgumentException('Only administrators can modify Gmail SMTP.');
+            }
+            clear_smtp_mail_settings($pdo);
+            $smtpConfig = smtp_mail_config($pdo);
+            $message = 'Saved Gmail SMTP database settings cleared.';
+        } elseif ($action === 'test_smtp_mail') {
+            if (!$isAdmin) {
+                throw new InvalidArgumentException('Only administrators can test Gmail SMTP.');
+            }
+            $testRecipient = trim((string) ($_POST['test_email'] ?? ''));
+            if ($testRecipient === '' || !filter_var($testRecipient, FILTER_VALIDATE_EMAIL)) {
+                throw new InvalidArgumentException('Enter a valid email address to receive the test email.');
+            }
+            try {
+                send_smtp_test_email($testRecipient);
+                $message = 'Test email sent to ' . $testRecipient . '. Check your inbox (or spam folder).';
+            } catch (Throwable $mailErr) {
+                throw new InvalidArgumentException('SMTP test failed: ' . $mailErr->getMessage());
+            }
         } else {
             $currentPassword = (string) ($_POST['current_password'] ?? '');
             $newPassword = (string) ($_POST['new_password'] ?? '');
@@ -156,6 +191,14 @@ $opensslAvailable = extension_loaded('openssl');
                     </span>
                   </small>
                 </div>
+                <div class="student-row">
+                  <strong>Gmail OTP &amp; Security Alerts</strong>
+                  <small>
+                    <span class="status-pill <?= $smtpConfig['configured'] ? 'status-active' : 'status-inactive' ?>">
+                      <?= $smtpConfig['configured'] ? 'Ready (' . e($smtpConfig['source']) . ')' : 'Not configured' ?>
+                    </span>
+                  </small>
+                </div>
               </div>
             </div>
           </div>
@@ -219,6 +262,71 @@ $opensslAvailable = extension_loaded('openssl');
                     <span class="status-pill <?= $curlAvailable ? 'status-active' : 'status-inactive' ?>">cURL: <?= $curlAvailable ? 'Ready' : 'Missing' ?></span>
                     <span class="status-pill <?= $opensslAvailable ? 'status-active' : 'status-inactive' ?>">OpenSSL: <?= $opensslAvailable ? 'Ready' : 'Missing' ?></span>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card section-gap">
+              <div class="section-head">
+                <div>
+                  <div class="card-title">Gmail SMTP (OTP &amp; Security Warning Emails)</div>
+                  <p class="muted">Configure a Gmail account with an App Password so Forgot Password OTP codes and 5-attempt block alerts are delivered automatically.</p>
+                </div>
+                <span class="status-pill <?= $smtpConfig['configured'] ? 'status-active' : 'status-inactive' ?>">
+                  <?= $smtpConfig['configured'] ? 'Ready · ' . e($smtpConfig['source']) : 'Setup required' ?>
+                </span>
+              </div>
+
+              <?php if (in_array($smtpConfig['source'], ['environment', 'smtp.local.ini', 'google.local.ini'], true)): ?>
+                <div class="notice notice-green" style="margin-bottom:14px">
+                  Gmail SMTP is currently loaded from <strong><?= e($smtpConfig['source']) ?></strong>, which takes priority over database settings.
+                </div>
+              <?php endif; ?>
+
+              <div class="grid grid-2">
+                <div>
+                  <form method="post">
+                    <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="action" value="save_smtp_mail">
+                    <div class="field">
+                      <label for="smtp_user">Sender Gmail Address</label>
+                      <input id="smtp_user" name="smtp_user" type="email" value="<?= e($smtpConfig['user']) ?>" placeholder="academy.portal@gmail.com" autocomplete="off" required>
+                    </div>
+                    <div class="field">
+                      <label for="smtp_password">Gmail App Password (16 characters) <?= $smtpConfig['source'] === 'database' ? '<span class="field-hint">(leave blank to keep saved password)</span>' : '' ?></label>
+                      <input id="smtp_password" name="smtp_password" type="password" placeholder="<?= $smtpConfig['password'] !== '' ? '••••••••••••••••' : 'xxxx xxxx xxxx xxxx' ?>" autocomplete="new-password"<?= $smtpConfig['source'] === 'database' ? '' : ' required' ?>>
+                    </div>
+                    <div class="inline-actions">
+                      <button class="btn btn-primary" type="submit">Save Gmail SMTP</button>
+                      <?php if ($smtpConfig['source'] === 'database'): ?>
+                        <button class="btn btn-danger" type="submit" name="action" value="clear_smtp_mail" formnovalidate onclick="return confirm('Clear saved Gmail SMTP credentials from the database?');">Clear Saved</button>
+                      <?php endif; ?>
+                    </div>
+                  </form>
+
+                  <?php if ($smtpConfig['configured']): ?>
+                    <form method="post" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+                      <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                      <input type="hidden" name="action" value="test_smtp_mail">
+                      <div class="field" style="margin-top:0">
+                        <label for="test_email">Send a Test Verification Email</label>
+                        <div class="location-input-row">
+                          <input id="test_email" name="test_email" type="email" value="<?= e(filter_var((string) $_SESSION['user']['username'], FILTER_VALIDATE_EMAIL) ? (string) $_SESSION['user']['username'] : $smtpConfig['user']) ?>" placeholder="recipient@gmail.com" required>
+                          <button class="btn btn-secondary location-map-toggle" type="submit">Send Test</button>
+                        </div>
+                      </div>
+                    </form>
+                  <?php endif; ?>
+                </div>
+
+                <div class="setup-checklist">
+                  <div class="card-title" style="font-size:14px">How to Get a Gmail App Password</div>
+                  <ol class="checklist-steps">
+                    <li>Open <strong>Google Account &rarr; Security</strong> for the Gmail address that will send OTPs and warning emails.</li>
+                    <li>Enable <strong>2-Step Verification</strong> if it is not already turned on.</li>
+                    <li>Search for <strong>App passwords</strong>, create one named <code>Taekwondo Portal</code>, and copy the 16-character code.</li>
+                    <li>Paste your Gmail address and the 16-character App Password here, click <strong>Save Gmail SMTP</strong>, and test delivery.</li>
+                  </ol>
                 </div>
               </div>
             </div>

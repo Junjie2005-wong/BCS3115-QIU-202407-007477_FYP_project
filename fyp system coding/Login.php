@@ -15,12 +15,24 @@ $googleErrorDetail = (string) ($_SESSION['google_error_detail'] ?? '');
 $googleUnlinkedEmail = (string) ($_SESSION['google_unlinked_email'] ?? '');
 unset($_SESSION['google_error_detail'], $_SESSION['google_unlinked_email']);
 
+$lastIdentifier = (string) ($_SESSION['last_login_identifier'] ?? '');
+$failedAttemptCount = (int) ($_SESSION['failed_attempt_count'] ?? 0);
+$showForgotPrompt = !empty($_SESSION['show_forgot_password']);
+$blockedEmailMasked = (string) ($_SESSION['blocked_email_masked'] ?? '');
+$blockedEmailSent = !empty($_SESSION['blocked_email_sent']);
+$blockedJustNow = !empty($_SESSION['blocked_just_now']);
+$resetUnblocked = !empty($_SESSION['password_reset_unblocked']);
+unset($_SESSION['password_reset_unblocked']);
+
+$forgotHref = 'forgot_password.php' . ($lastIdentifier !== '' ? '?identifier=' . rawurlencode($lastIdentifier) : '');
+$remainingAttempts = max(0, MAX_FAILED_LOGIN_ATTEMPTS - $failedAttemptCount);
+
 $googleMessages = [
     'cancelled' => 'Google sign-in was cancelled.',
     'not_configured' => 'Google sign-in is not configured yet. Sign in as an administrator and add your Google OAuth Client ID and Client Secret in Account Settings (or google.local.ini).',
     'not_linked' => 'No active system account is linked to that Google email yet.',
     'pending' => 'Your student registration is awaiting staff approval.',
-    'inactive' => 'This account has been deactivated. Contact academy staff.',
+    'inactive' => 'This account has been deactivated or blocked. Verify your identity via Forgot Password or contact academy staff.',
     'already_registered' => 'A system account already uses that Google email. Sign in with Google instead.',
     'state_mismatch' => 'Your Google sign-in session expired or the URL host did not match the configured redirect URI. Please try again.',
     'failed' => 'Google sign-in could not be completed.',
@@ -37,17 +49,63 @@ $googleMessages = [
 </head>
 <body class="login-page">
   <main class="login-card login-shell login-single">
+    <div class="belt-strip-mini" aria-hidden="true">
+      <span class="bs-white"></span><span class="bs-yellow"></span><span class="bs-green"></span>
+      <span class="bs-blue"></span><span class="bs-red"></span><span class="bs-black"></span>
+    </div>
     <div class="brand login-brand">TAEKWONDO<br><span>STUDENT MANAGEMENT SYSTEM</span></div>
     <div class="eyebrow">ACADEMY PORTAL</div>
     <h1>Welcome back</h1>
     <p class="muted">Sign in to manage records or view your Taekwondo progress.</p>
 
-    <?php if (isset($_GET['pending'])): ?>
+    <?php if (isset($_GET['reset'])): ?>
+      <div class="notice notice-green" role="status">
+        <strong>Password updated successfully.</strong>
+        <?= $resetUnblocked ? ' Your account has also been unblocked.' : '' ?>
+        Sign in below with your new password.
+      </div>
+    <?php elseif (isset($_GET['checkin']) || !empty($_SESSION['pending_class_checkin_token'])): ?>
+      <div class="notice notice-green" role="status">Sign in with your student account to complete your training class QR attendance check-in.</div>
+    <?php elseif (isset($_GET['blocked'])): ?>
+      <div class="notice notice-red security-alert" role="alert">
+        <div class="security-alert-title">&#9888; Account Blocked — Security Warning</div>
+        <p>
+          This account has been <strong>blocked</strong> after <strong><?= MAX_FAILED_LOGIN_ATTEMPTS ?> consecutive wrong password attempts</strong>.
+        </p>
+        <?php if ($blockedJustNow && $blockedEmailSent && $blockedEmailMasked !== ''): ?>
+          <p class="security-alert-meta">A security warning email has been sent to <strong><?= e($blockedEmailMasked) ?></strong>.</p>
+        <?php elseif ($blockedJustNow && !$blockedEmailSent && $blockedEmailMasked !== ''): ?>
+          <p class="security-alert-meta">We tried to send a warning email to <strong><?= e($blockedEmailMasked) ?></strong>, but Gmail SMTP needs to be configured by an administrator.</p>
+        <?php elseif ($blockedEmailMasked !== ''): ?>
+          <p class="security-alert-meta">Account <strong><?= e($blockedEmailMasked) ?></strong> remains blocked for your security.</p>
+        <?php endif; ?>
+        <a class="btn btn-secondary btn-small security-alert-cta" href="<?= e($forgotHref) ?>">Verify Identity via Gmail OTP &amp; Reset Password &rarr;</a>
+      </div>
+    <?php elseif (isset($_GET['pending'])): ?>
       <div class="notice notice-yellow" role="status">Your student registration is awaiting staff approval.</div>
     <?php elseif (isset($_GET['inactive'])): ?>
       <div class="notice notice-yellow" role="alert">This account has been deactivated. Contact academy staff.</div>
     <?php elseif (isset($_GET['error'])): ?>
-      <div class="notice notice-yellow" role="alert">Invalid email, student ID, or password.</div>
+      <div class="notice notice-yellow login-error-notice" role="alert">
+        <strong>Invalid email, student ID, or password.</strong>
+        <?php if ($failedAttemptCount >= 1 && $failedAttemptCount < MAX_FAILED_LOGIN_ATTEMPTS): ?>
+          <div class="attempt-meter-row">
+            <span>Failed attempt <strong><?= $failedAttemptCount ?> of <?= MAX_FAILED_LOGIN_ATTEMPTS ?></strong> &middot; <?= $remainingAttempts ?> <?= $remainingAttempts === 1 ? 'try' : 'tries' ?> before account block</span>
+            <div class="attempt-dots" aria-hidden="true">
+              <?php for ($i = 1; $i <= MAX_FAILED_LOGIN_ATTEMPTS; $i++): ?>
+                <span class="attempt-dot<?= $i <= $failedAttemptCount ? ($failedAttemptCount >= 4 ? ' is-danger' : ' is-used') : '' ?>"></span>
+              <?php endfor; ?>
+            </div>
+          </div>
+        <?php endif; ?>
+      </div>
+      <div class="forgot-prompt-card">
+        <div>
+          <strong>Forgot your password?</strong>
+          <span>Verify your identity with a 6-digit Gmail OTP to reset it safely.</span>
+        </div>
+        <a class="btn btn-secondary btn-small" href="<?= e($forgotHref) ?>">Reset via Gmail OTP &rarr;</a>
+      </div>
     <?php elseif ($googleErrorCode !== '' && isset($googleMessages[$googleErrorCode])): ?>
       <div class="notice notice-yellow" role="alert">
         <strong><?= e($googleMessages[$googleErrorCode]) ?></strong>
@@ -66,10 +124,15 @@ $googleMessages = [
     <form method="post" action="authenticate.php">
       <div class="field">
         <label for="identifier">Email, student ID, or username</label>
-        <input id="identifier" name="identifier" required autocomplete="username" autofocus placeholder="Enter your email, student ID, or username">
+        <input id="identifier" name="identifier" required autocomplete="username" autofocus value="<?= e($lastIdentifier) ?>" placeholder="Enter your email, student ID, or username">
       </div>
       <div class="field">
-        <label for="password">Password</label>
+        <div class="field-label-row">
+          <label for="password">Password</label>
+          <?php if ($showForgotPrompt || isset($_GET['error']) || isset($_GET['blocked'])): ?>
+            <a class="forgot-inline-link" href="<?= e($forgotHref) ?>">Forgot password?</a>
+          <?php endif; ?>
+        </div>
         <div class="password-control">
           <input id="password" name="password" type="password" minlength="8" maxlength="72" required autocomplete="current-password" placeholder="Enter your password">
           <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false">Show</button>
@@ -99,6 +162,7 @@ $googleMessages = [
     <div class="login-account-help">
       <strong>Don't have a student account?</strong>
       <p><a href="register.php">Register here</a>. New student accounts require staff approval before sign-in.</p>
+      <p class="login-recovery-tip">Need to recover your account? <a href="<?= e($forgotHref) ?>">Reset password via Gmail OTP</a>.</p>
       <span>Admin and coach accounts are created by system administrators.</span>
     </div>
   </main>

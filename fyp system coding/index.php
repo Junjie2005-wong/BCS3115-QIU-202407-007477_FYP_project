@@ -290,7 +290,8 @@ $studentAttendanceRate = $counts['training_sessions'] > 0
                   <a class="btn btn-primary" href="qr-attendance.php">Open QR attendance</a>
                   <a class="btn btn-secondary" href="students.php">Manage students</a>
                 <?php else: ?>
-                  <a class="btn btn-primary" href="module.php?type=competitions">View academy events</a>
+                  <a class="btn btn-primary" href="class-checkin.php">Scan Class QR</a>
+                  <a class="btn btn-secondary" href="module.php?type=competitions">View academy events</a>
                   <a class="btn btn-secondary" href="students.php">My full profile</a>
                 <?php endif; ?>
               </div>
@@ -529,6 +530,7 @@ $studentAttendanceRate = $counts['training_sessions'] > 0
                 <a class="module-link" href="users.php"><span class="module-icon">&#9881;</span><strong>Staff accounts</strong><small><?= $isAdmin ? 'Create coaches or administrators and manage access' : 'Create coach accounts and manage staff access' ?></small></a>
                 <a class="module-link" href="module.php?type=competitions"><span class="module-icon">&#9734;</span><strong>Competitions</strong><small>Schedule tournaments and set map venues</small></a>
               <?php else: ?>
+                <a class="module-link" href="class-checkin.php"><span class="module-icon">&#9673;</span><strong>Class QR check-in</strong><small>Scan your coach's training class QR code to record attendance</small></a>
                 <a class="module-link" href="students.php"><span class="module-icon">&#9827;</span><strong>My profile &amp; QR ID</strong><small>View your belt rank, ID card, and attendance summary</small></a>
                 <a class="module-link" href="module.php?type=achievements"><span class="module-icon">&#9734;</span><strong>Achievements</strong><small>Review your competition medals and awards</small></a>
                 <a class="module-link" href="module.php?type=grading"><span class="module-icon">&#9672;</span><strong>Belt grading</strong><small>Review your belt grading history</small></a>

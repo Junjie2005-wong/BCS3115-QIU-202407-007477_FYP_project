@@ -14,6 +14,7 @@ $isAdmin = (string) ($_SESSION['user']['role'] ?? '') === 'admin';
 try {
     $pdo = db();
     ensure_student_account_links($pdo);
+    ensure_login_security_schema($pdo);
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
@@ -51,23 +52,41 @@ try {
             if ($userId === $currentUserId && $newStatus !== 'active') {
                 throw new InvalidArgumentException('You cannot deactivate your own currently signed-in account.');
             }
-            $stmt = $pdo->prepare("UPDATE app_users SET status = ? WHERE id = ? AND role IN ('admin', 'coach')");
-            $stmt->execute([$newStatus, $userId]);
-            $message = 'Staff account status updated to ' . $newStatus . '.';
+            if ($newStatus === 'active') {
+                $stmt = $pdo->prepare(
+                    "UPDATE app_users
+                     SET status = 'active', failed_login_attempts = 0, locked_at = NULL, last_failed_login_at = NULL
+                     WHERE id = ? AND role IN ('admin', 'coach')"
+                );
+                $stmt->execute([$userId]);
+                $message = 'Staff account activated and login lockout cleared.';
+            } else {
+                $stmt = $pdo->prepare("UPDATE app_users SET status = ? WHERE id = ? AND role IN ('admin', 'coach')");
+                $stmt->execute([$newStatus, $userId]);
+                $message = 'Staff account status updated to ' . $newStatus . '.';
+            }
         } elseif ($action === 'reset_password') {
             $userId = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT);
             $password = (string) ($_POST['password'] ?? '');
             if (!$userId || strlen($password) < 8 || strlen($password) > 72) {
                 throw new InvalidArgumentException('Enter a valid password between 8 and 72 characters.');
             }
-            $stmt = $pdo->prepare("UPDATE app_users SET password_hash = ? WHERE id = ? AND role IN ('admin', 'coach')");
+            $stmt = $pdo->prepare(
+                "UPDATE app_users
+                 SET password_hash = ?,
+                     status = CASE WHEN locked_at IS NOT NULL THEN 'active' ELSE status END,
+                     failed_login_attempts = 0,
+                     locked_at = NULL,
+                     last_failed_login_at = NULL
+                 WHERE id = ? AND role IN ('admin', 'coach')"
+            );
             $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $userId]);
-            $message = 'Staff password updated.';
+            $message = 'Staff password updated and any login lock cleared.';
         }
     }
 
     $staffUsers = $pdo->query(
-        "SELECT id, username, role, status, created_at
+        "SELECT id, username, role, status, failed_login_attempts, locked_at, created_at
          FROM app_users
          WHERE role IN ('admin', 'coach')
          ORDER BY FIELD(role, 'admin', 'coach'), username ASC"
@@ -145,12 +164,17 @@ try {
               <?php else: ?>
                 <div class="student-list">
                   <?php foreach ($staffUsers as $staff): ?>
+                    <?php $isBlocked = $staff['status'] === 'inactive' && !empty($staff['locked_at']); ?>
                     <div class="student-row">
                       <div>
                         <strong><?= e((string) $staff['username']) ?></strong>
-                        <span class="status-pill <?= $staff['status'] === 'active' ? 'status-active' : 'status-inactive' ?>"><?= e((string) $staff['status']) ?></span>
+                        <?php if ($isBlocked): ?>
+                          <span class="status-pill status-blocked">Blocked &middot; <?= (int) $staff['failed_login_attempts'] ?> failed logins</span>
+                        <?php else: ?>
+                          <span class="status-pill <?= $staff['status'] === 'active' ? 'status-active' : 'status-inactive' ?>"><?= e((string) $staff['status']) ?></span>
+                        <?php endif; ?>
                       </div>
-                      <small>Role: <?= e(ucfirst((string) $staff['role'])) ?> · Created <?= e(substr((string) $staff['created_at'], 0, 10)) ?></small>
+                      <small>Role: <?= e(ucfirst((string) $staff['role'])) ?> · Created <?= e(substr((string) $staff['created_at'], 0, 10)) ?><?= $isBlocked ? ' · Blocked ' . e((string) $staff['locked_at']) : '' ?></small>
                       <details class="event-editor">
                         <summary>Manage access / reset password</summary>
                         <?php if ((int) $staff['id'] !== $currentUserId): ?>
@@ -159,7 +183,7 @@ try {
                             <input type="hidden" name="action" value="toggle_status">
                             <input type="hidden" name="user_id" value="<?= (int) $staff['id'] ?>">
                             <input type="hidden" name="status" value="<?= $staff['status'] === 'active' ? 'inactive' : 'active' ?>">
-                            <button class="btn btn-secondary btn-small" type="submit"><?= $staff['status'] === 'active' ? 'Deactivate account' : 'Activate account' ?></button>
+                            <button class="btn btn-secondary btn-small" type="submit"><?= $staff['status'] === 'active' ? 'Deactivate account' : ($isBlocked ? 'Unblock account' : 'Activate account') ?></button>
                           </form>
                         <?php endif; ?>
                         <form method="post">

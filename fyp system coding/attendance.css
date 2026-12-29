@@ -58,12 +58,16 @@
 }
 
 .attendance-methods {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
 
 .attendance-primary-card {
   border-top: 4px solid var(--gold);
+}
+
+.attendance-backup-card {
+  border-top: 4px solid var(--black);
 }
 
 .attendance-card-header,
@@ -90,6 +94,12 @@
   color: var(--gold-dark);
   font-size: 11px;
   font-weight: 800;
+}
+
+.attendance-chip-backup {
+  border-color: #d7d2c8;
+  background: #f4f1ea;
+  color: var(--black);
 }
 
 .attendance-scan-controls {
@@ -145,13 +155,15 @@
   display: none;
 }
 
-.scanner-idle strong {
+.scanner-idle strong,
+.class-qr-idle strong {
   color: var(--black);
   font-size: 15px;
 }
 
-.scanner-idle > span:last-child {
-  max-width: 280px;
+.scanner-idle > span:last-child,
+.class-qr-idle > span:last-child {
+  max-width: 300px;
   color: var(--muted);
   font-size: 12.5px;
 }
@@ -178,18 +190,226 @@
 }
 
 .page-attendance #scanner-button {
-  min-width: 160px;
+  min-width: 150px;
   min-height: var(--control-h);
 }
 
-.page-attendance #scan-status {
+.page-attendance #scan-status,
+.page-attendance #class-qr-status {
   margin: 0 0 12px;
+}
+
+/* Method 2: Training Class QR Display */
+.class-qr-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.class-qr-controls .field {
+  margin: 0;
+}
+
+.class-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.class-qr-stage {
+  min-height: 300px;
+  border: 1px solid #ded7c6;
+  border-radius: 14px;
+  background: #fffdfa;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.class-qr-idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 16px;
+}
+
+.class-qr-idle[hidden],
+.class-qr-active[hidden],
+.class-qr-feed-wrap[hidden],
+.class-qr-modal[hidden] {
+  display: none;
+}
+
+.class-qr-active {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.class-qr-meta,
+.class-qr-modal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.class-qr-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #e7decb;
+  background: var(--gold-pale);
+  color: var(--gold-dark);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.class-qr-pill-timer {
+  background: #fff6e6;
+  color: #8a5600;
+  border-color: #ecd19a;
+}
+
+.class-qr-pill-count {
+  background: #edf8f0;
+  color: #1f6b3a;
+  border-color: #bfe0ca;
+}
+
+.class-qr-box {
+  padding: 14px;
+  background: #fff;
+  border: 2px solid #e7decb;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.class-qr-canvas img,
+.class-qr-canvas canvas,
+.class-qr-modal-box img,
+.class-qr-modal-box canvas {
+  display: block;
+}
+
+.class-qr-url-row {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8f5ed;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.class-qr-url-row code {
+  font-size: 11px;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.class-qr-feed-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.class-qr-feed-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.class-qr-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.class-qr-feed-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f8f5ed;
+  font-size: 12.5px;
+}
+
+.class-qr-feed-row small {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.class-qr-feed-empty {
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 6px 0;
+}
+
+/* Fullscreen projector display modal */
+.class-qr-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(15, 15, 18, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.class-qr-modal-panel {
+  width: min(560px, 100%);
+  background: #fff;
+  border-radius: 18px;
+  border-top: 5px solid var(--gold);
+  padding: 24px 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+
+.class-qr-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  margin-bottom: 14px;
+}
+
+.class-qr-modal-head h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+}
+
+.class-qr-modal-box {
+  display: inline-flex;
+  padding: 18px;
+  margin: 16px auto;
+  border: 2px solid #e7decb;
+  border-radius: 16px;
+  background: #fff;
 }
 
 .attendance-footnote {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .attendance-result-heading {
@@ -200,6 +420,12 @@
 .page-attendance #scan-result.empty-state.large {
   min-height: 92px;
   margin-top: 12px;
+}
+
+@media (max-width: 980px) {
+  .attendance-methods {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 640px) {
@@ -220,5 +446,8 @@
   }
   .page-attendance #scanner-button {
     width: 100%;
+  }
+  .class-qr-controls {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

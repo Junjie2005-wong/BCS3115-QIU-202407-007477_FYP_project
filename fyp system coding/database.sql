@@ -25,8 +25,24 @@ CREATE TABLE IF NOT EXISTS app_users (
   student_id INT UNSIGNED NULL UNIQUE,
   status ENUM('pending', 'active', 'inactive') NOT NULL DEFAULT 'active',
   id_photo_path VARCHAR(255) NULL,
+  failed_login_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  locked_at DATETIME NULL,
+  last_failed_login_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_app_users_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  email VARCHAR(150) NOT NULL,
+  otp_hash VARCHAR(255) NOT NULL,
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_password_reset_user_expires (user_id, expires_at),
+  CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS app_secrets (
@@ -56,6 +72,19 @@ CREATE TABLE IF NOT EXISTS training_sessions (
   session_date DATE NOT NULL UNIQUE,
   training_type ENUM('Regular', 'Online', 'Special') NOT NULL DEFAULT 'Regular',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS class_qr_sessions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  session_token CHAR(32) NOT NULL UNIQUE,
+  activity VARCHAR(80) NOT NULL DEFAULT 'Training',
+  session_date DATE NOT NULL,
+  training_type ENUM('Regular', 'Online', 'Special') NOT NULL DEFAULT 'Regular',
+  created_by INT UNSIGNED NULL,
+  expires_at DATETIME NOT NULL,
+  revoked_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_class_qr_active (session_date, revoked_at, expires_at)
 );
 
 CREATE TABLE IF NOT EXISTS competitions (

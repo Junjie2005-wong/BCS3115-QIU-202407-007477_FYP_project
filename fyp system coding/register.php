@@ -142,6 +142,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="login-page">
   <main class="login-card login-shell login-single register-card">
+    <div class="belt-strip-mini" aria-hidden="true">
+      <span class="bs-white"></span><span class="bs-yellow"></span><span class="bs-green"></span>
+      <span class="bs-blue"></span><span class="bs-red"></span><span class="bs-black"></span>
+    </div>
     <a class="login-back" href="Login.php">&larr; Back to log in</a>
     <div class="brand login-brand">TAEKWONDO<br><span>STUDENT MANAGEMENT SYSTEM</span></div>
     <div class="eyebrow">STUDENT REGISTRATION</div>
@@ -192,7 +196,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input id="password" name="password" type="password" minlength="9" maxlength="72" required autocomplete="new-password">
             <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false">Show</button>
           </div>
-          <small class="field-hint password-requirement">Use more than 8 characters, including one letter and one special symbol (e.g., ! or #).</small>
+          <div class="pw-strength" aria-live="polite">
+            <div class="pw-strength-bar"><span id="pw-strength-fill"></span></div>
+            <small class="field-hint password-requirement" id="pw-strength-text">Use more than 8 characters, including one letter and one special symbol (e.g., ! or #).</small>
+          </div>
         </div>
         <div class="field">
           <label for="confirm_password">Confirm password</label>

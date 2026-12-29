@@ -2065,7 +2065,10 @@ try {
               <p class="muted"><?= e($module['description']) ?></p>
             </div>
             <?php if ($isStaff && $type === 'attendance'): ?>
-              <a class="btn btn-primary btn-small" href="qr-attendance.php">Open QR Attendance Station</a>
+              <div class="inline-actions">
+                <a class="btn btn-primary btn-small" href="qr-attendance.php">Open QR Attendance Station</a>
+                <a class="btn btn-secondary btn-small" href="qr-attendance.php#class-qr-card">Show Training Class QR</a>
+              </div>
             <?php endif; ?>
           </div>
           <?php if ($message): ?><div class="notice notice-green section-gap"><?= e($message) ?></div><?php endif; ?>

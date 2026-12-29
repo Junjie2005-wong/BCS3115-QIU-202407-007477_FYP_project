@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
     students: 'students.php',
     attendance: 'module.php?type=attendance',
     qr: 'qr-attendance.php',
+    checkin: 'class-checkin.php',
     competition: 'module.php?type=competitions',
     achievement: 'module.php?type=achievements',
     belt: 'module.php?type=grading',

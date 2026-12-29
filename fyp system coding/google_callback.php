@@ -349,6 +349,12 @@ try {
         'student_id' => $studentId,
     ];
     unset($_SESSION['qr_attendance_claim'], $_SESSION['google_error_detail'], $_SESSION['google_unlinked_email']);
+    $pendingClassToken = (string) ($_SESSION['pending_class_checkin_token'] ?? '');
+    unset($_SESSION['pending_class_checkin_token']);
+    if ($user['role'] === 'student' && $pendingClassToken !== '') {
+        header('Location: class-checkin.php?token=' . rawurlencode($pendingClassToken));
+        exit;
+    }
     header('Location: ' . ($user['role'] === 'student' ? 'student_dashboard.php' : 'admin_dashboard.php'));
     exit;
 } catch (Throwable $exception) {
